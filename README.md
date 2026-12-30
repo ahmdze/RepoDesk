@@ -1,4 +1,8 @@
-<!-- Banner (ADMH identity) and a real screenshot land here in polish item 5. -->
+<div align="center">
+
+![RepoDesk — your Git projects, one safe desk](docs/assets/banner.png)
+
+</div>
 <!-- Release and download badges go live with the first release (polish item 6). -->
 
 <div align="center">
@@ -23,6 +27,8 @@ publish to GitHub — without a single `force`, `reset --hard`, or `clean`.
 [FAQ](#faq) · [For developers](#for-developers)
 
 </div>
+
+![RepoDesk main window in English, with sample projects](docs/assets/screenshot-en.png)
 
 <details>
 <summary><b>Table of contents</b></summary>
