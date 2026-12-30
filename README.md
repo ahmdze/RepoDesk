@@ -39,6 +39,7 @@ publish to GitHub — without a single `force`, `reset --hard`, or `clean`.
 - [FAQ](#faq)
 - [For developers](#for-developers)
 - [About](#about)
+- [Contributing](#contributing)
 - [License](#license)
 
 </details>
@@ -237,7 +238,13 @@ Run the tests from the repository root:
 .venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
-<!-- Contributing guide, code of conduct and issue templates land in polish item 3. -->
+## Contributing
+
+Bug reports, ideas and pull requests are welcome in English or Arabic. Start
+with [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[Code of Conduct](CODE_OF_CONDUCT.md); security problems go through
+[SECURITY.md](SECURITY.md), and every notable change is recorded in
+[CHANGELOG.md](CHANGELOG.md).
 
 ## About
 
