@@ -224,7 +224,11 @@ repodesk/
   publish.py        النشر وإنشاء المستودعات الجديدة
   safety.py         فحص الأسرار والملفات الكبيرة
   scanning.py       اكتشاف المجلدات
-  gui.py            واجهة PySide6
+  gui.py            النافذة الرئيسية
+  widgets.py        عناصر واجهة مشتركة
+  publish_ui.py     تدفقات الحساب والنشر
+  i18n.py           لغات الواجهة (JSON)
+  locales/          en.json · ar.json
   style.py          تنسيق الواجهة
 tests/              حزم اختبارات سير العمل والواجهة و1.2
 ```

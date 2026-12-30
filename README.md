@@ -227,7 +227,11 @@ repodesk/
   publish.py        publish and new-repository workflows
   safety.py         secret and large-file scanning
   scanning.py       folder discovery
-  gui.py            PySide6 interface
+  gui.py            main window
+  widgets.py        shared interface elements
+  publish_ui.py     account and publishing flows
+  i18n.py           interface languages (JSON)
+  locales/          en.json · ar.json
   style.py          interface styling
 tests/              workflow, UI and v1.2 test suites
 ```

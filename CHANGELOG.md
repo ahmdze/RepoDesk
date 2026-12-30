@@ -19,6 +19,8 @@ All notable changes to RepoDesk are documented here. The format follows
 ### Changed
 
 - Arabic interface and guide rewritten in formal Arabic (فصحى) throughout.
+- `gui.py` split into `widgets.py` (shared interface elements) and
+  `publish_ui.py` (account and publishing flows), with no behaviour change.
 
 ## [1.2.0] - 2026-12-28
 
