@@ -174,7 +174,7 @@ class Tests(unittest.TestCase):
         self.world.push(peer, 'first.txt', 'one')
         p = self.m.inspect(home, fetch=True)
         self.world.push(peer, 'second.txt', 'two')
-        with self.assertRaisesRegex(Problem, 'تغيّر'):
+        with self.assertRaisesRegex(Problem, 'changed since the last scan'):
             self.m.update(home, self.m.update_key(p))
         self.assertFalse((home / 'first.txt').exists())
         git(peer, 'switch', '-c', 'feature')
@@ -291,11 +291,11 @@ class Tests(unittest.TestCase):
         _, _, home = self.model()
         pub = Publisher(self.m)
         git(home, 'config', 'branch.main.merge', 'refs/heads/another')
-        with self.assertRaisesRegex(Problem, 'مختلف'):
+        with self.assertRaisesRegex(Problem, 'tracks a branch with a different name'):
             pub.prepare(home, '')
         git(home, 'config', 'branch.main.merge', 'refs/heads/main')
         git(home, 'remote', 'set-url', '--push', 'origin', 'https://github.com/sample/Other.git')
-        with self.assertRaisesRegex(Problem, 'وجهة الرفع'):
+        with self.assertRaisesRegex(Problem, 'publish destination is not the same'):
             pub.prepare(home, '')
 
     def test_local_init_and_new_repository_preview_without_actual_github(self):
@@ -318,7 +318,7 @@ class Tests(unittest.TestCase):
         self.assertFalse(hasattr(hub, 'called'))
         self.assertEqual((plan.branch, plan.files, plan.options.private), ('development', ('intro.txt',), False))
         self.assertEqual(git(local, 'remote'), '')
-        with self.assertRaisesRegex(Problem, 'الرفع ما تأكّد'):
+        with self.assertRaisesRegex(Problem, 'publishing was not confirmed'):
             publisher.apply(plan)
         self.assertIs(hub.called, opts)
         self.assertEqual(git(local, 'remote'), '')

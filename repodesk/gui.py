@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComb
                               QProgressBar, QPushButton, QScrollArea, QTabWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from .core import Manager, Problem, Store, is_link, safe
+from .i18n import is_rtl, language, set_language, t
 from .publish import FalsePositiveReview, Hub, NewRepo, Publisher, clone_repo
 from .safety import IGNORE_PROPOSAL
 from .style import STYLE
@@ -42,12 +43,18 @@ class CheckItem(SortItem):
 
 
 
+# اتجاه بداية النص حسب اللغة الحالية: يمين للعربية ويسار للإنجليزية.
+def start_align():
+    side = Qt.AlignmentFlag.AlignRight if is_rtl() else Qt.AlignmentFlag.AlignLeft
+    return side | Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignAbsolute
+
+
 def label(text, name='', wrap=False):
     out = QLabel(text)
     out.setTextFormat(Qt.TextFormat.PlainText)
     out.setObjectName(name)
     out.setWordWrap(wrap)
-    out.setAlignment(RIGHT)
+    out.setAlignment(start_align())
     return out
 
 
@@ -69,56 +76,58 @@ def textbox(lines):
     return t
 
 
-def list_table(headers, rows, empty='ماكو عناصر.'):
-    t = QTableWidget(len(rows), len(headers))
-    t.setHorizontalHeaderLabels(headers)
-    t.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-    t.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-    t.setAlternatingRowColors(True)
-    t.setWordWrap(True)
-    t.setShowGrid(True)
-    t.verticalHeader().setVisible(False)
-    head = t.horizontalHeader()
+def list_table(headers, rows, empty=None):
+    empty = t('common.no_items') if empty is None else empty
+    table = QTableWidget(len(rows), len(headers))
+    table.setHorizontalHeaderLabels(headers)
+    table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+    table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+    table.setAlternatingRowColors(True)
+    table.setWordWrap(True)
+    table.setShowGrid(True)
+    table.verticalHeader().setVisible(False)
+    head = table.horizontalHeader()
     for i in range(len(headers) - 1):
         head.setSectionResizeMode(i, QHeaderView.ResizeMode.Interactive)
-        t.setColumnWidth(i, (96, 165, 170)[min(i, 2)])
+        table.setColumnWidth(i, (96, 165, 170)[min(i, 2)])
     if len(headers) == 2:
-        t.setColumnWidth(0, 260)
+        table.setColumnWidth(0, 260)
     head.setSectionResizeMode(len(headers) - 1, QHeaderView.ResizeMode.Stretch)
     for i, row in enumerate(rows):
         for j, value in enumerate(row):
             cell = SortItem(safe(str(value)))
-            cell.setTextAlignment(RIGHT if j == len(headers) - 1 else CENTER)
+            cell.setTextAlignment(start_align() if j == len(headers) - 1 else CENTER)
             cell.setToolTip(safe(str(value)))
-            t.setItem(i, j, cell)
+            table.setItem(i, j, cell)
     if not rows:
-        t.setRowCount(1)
+        table.setRowCount(1)
         if len(headers) > 1:
-            t.setSpan(0, 0, 1, len(headers))
+            table.setSpan(0, 0, 1, len(headers))
         cell = QTableWidgetItem(empty)
-        cell.setTextAlignment(RIGHT)
+        cell.setTextAlignment(start_align())
         cell.setForeground(QColor('#435E77'))
-        t.setItem(0, 0, cell)
+        table.setItem(0, 0, cell)
     # QTableWidget computes the wrapped height from current column widths.
-    t.verticalHeader().setMinimumSectionSize(35)
-    resize = QTimer(t)
+    table.verticalHeader().setMinimumSectionSize(35)
+    resize = QTimer(table)
     resize.setSingleShot(True)
-    resize.timeout.connect(t.resizeRowsToContents)
+    resize.timeout.connect(table.resizeRowsToContents)
     head.sectionResized.connect(lambda *_: resize.start(40))
     resize.start(0)
     head.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
-    t.setSortingEnabled(True)
-    head.setToolTip('اضغط على اسم العمود حتى ترتّب الجدول.')
-    return t
+    table.setSortingEnabled(True)
+    head.setToolTip(t('common.sort_hint'))
+    return table
 
 
 def commit_table(rows, empty):
     rows = [row if not isinstance(row, str) else ('·', '·', '·', row) for row in rows]
-    return list_table(['الـ commit', 'صاحب التغيير', 'التاريخ والوقت (محلي)', 'الوصف'], rows, empty)
+    return list_table([t('commit.column_commit'), t('commit.column_author'), t('commit.column_time'), t('commit.column_subject')], rows, empty)
 
 
 def dialog(parent, title, subtitle, size=(850, 560)):
     d = QDialog(parent)
+    d.setLayoutDirection(RTL if is_rtl() else LTR)
     d.setWindowTitle(title)
     d.resize(*size)
     layout = QVBoxLayout(d)
@@ -132,6 +141,7 @@ def dialog(parent, title, subtitle, size=(850, 560)):
 
 def msg(parent, title, text, ask=False):
     box = QMessageBox(parent)
+    box.setLayoutDirection(RTL if is_rtl() else LTR)
     box.setWindowTitle(title)
     box.setTextFormat(Qt.TextFormat.PlainText)
     body = safe(str(text))
@@ -140,21 +150,21 @@ def msg(parent, title, text, ask=False):
         col.addWidget(textbox(body.splitlines()))
         bar = QHBoxLayout()
         if ask:
-            bar.addWidget(button('متابعة', d.accept, True))
-            bar.addWidget(button('إلغاء', d.reject))
+            bar.addWidget(button(t('common.continue'), d.accept, True))
+            bar.addWidget(button(t('common.cancel'), d.reject))
         else:
-            bar.addWidget(button('إغلاق', d.accept))
+            bar.addWidget(button(t('common.close'), d.accept))
         col.addLayout(bar)
         return d.exec() == QDialog.DialogCode.Accepted
     box.setText(body)
     if ask:
-        go = box.addButton('متابعة', QMessageBox.ButtonRole.AcceptRole)
-        cancel = box.addButton('إلغاء', QMessageBox.ButtonRole.RejectRole)
+        go = box.addButton(t('common.continue'), QMessageBox.ButtonRole.AcceptRole)
+        cancel = box.addButton(t('common.cancel'), QMessageBox.ButtonRole.RejectRole)
         box.setDefaultButton(cancel)
         box.setEscapeButton(cancel)
         box.exec()
         return box.clickedButton() == go
-    box.addButton('إغلاق', QMessageBox.ButtonRole.AcceptRole)
+    box.addButton(t('common.close'), QMessageBox.ButtonRole.AcceptRole)
     box.exec()
     return False
 
@@ -186,45 +196,63 @@ class Job(QRunnable):
             result = self.fn(self.sig.progress.emit)
         except Exception as e:
             error = safe(str(e))
-            self.sig.failed.emit(error or 'صار خطأ أثناء العملية.')
+            self.sig.failed.emit(error or t('job.error'))
         else:
             self.sig.success.emit(result)
 
 
-def status(p):
+# مفتاح حالة المشروع دون نص، حتى تتبع الحالة اللغة المختارة دائماً.
+def status_key(p):
     if p.conflicts:
-        return 'تعارض'
+        return 'conflict'
     if p.issue_title:
-        return p.issue_title
+        return 'issue_title'
     if p.issue:
-        return 'يحتاج مراجعة'
+        return 'needs_review'
     if p.remote_state == 'pending':
-        return 'بانتظار GitHub'
+        return 'waiting_github'
     if p.kind == 'git' and p.branch and not p.head:
-        return 'بعده بلا commit'
+        return 'no_commit_yet'
     if p.behind and p.ahead:
-        return 'يحتاج دمج'
+        return 'needs_merge'
     if p.behind:
-        return 'متأخر'
+        return 'behind'
     if p.ahead:
-        return 'شغل مو مرفوع'
+        return 'unpublished'
     if p.kind == 'github':
-        return 'محدّث'
-    return 'محلي فقط'
+        return 'up_to_date'
+    return 'local_only'
 
 
-KIND = {'plain': 'مجلد عادي', 'git': 'Git محلي', 'github': 'GitHub', 'bad': 'غير مقروء'}
-TINT = {'تعارض': '#9A2E40', 'يحتاج مراجعة': '#88500B', 'يحتاج دمج': '#88500B',
-        'متأخر': '#80500B', 'شغل مو مرفوع': '#315C9B', 'محدّث': '#096B64'}
+def status(p):
+    return p.issue_title if status_key(p) == 'issue_title' else t('status.' + status_key(p))
+
+
+def kind_label(kind):
+    return t('kind.' + kind)
+
+
+TINT = {'conflict': '#9A2E40', 'needs_review': '#88500B', 'needs_merge': '#88500B',
+        'behind': '#80500B', 'unpublished': '#315C9B', 'up_to_date': '#096B64'}
+
+
+# يعيد مسار دليل المساعدة بلغة الواجهة الحالية، ويرجع إلى الدليل الآخر إن غاب الملف.
+def help_guide_path(root=None):
+    base = Path(root) if root is not None else Path(__file__).resolve().parent.parent
+    preferred = base / ('README_AR.txt' if language() == 'ar' else 'README_EN.txt')
+    other = base / ('README_EN.txt' if language() == 'ar' else 'README_AR.txt')
+    return preferred if preferred.is_file() or not other.is_file() else other
 
 
 class Window(QMainWindow):
     def __init__(self, store=None, manager=None, hub=None, autostart=True):
         super().__init__()
-        self.setWindowTitle('RepoDesk | دفتر المشاريع')
+        self.store = store or Store()
+        set_language(self.store.state.get('language'))
+        self.setWindowTitle(t('app.title'))
+        self.setLayoutDirection(RTL if is_rtl() else LTR)
         self.setMinimumSize(950, 680)
         self.resize(1190, 760)
-        self.store = store or Store()
         self.manager = manager or Manager(self.store)
         self.hub = hub or Hub()
         self.publisher = Publisher(self.manager, self.hub)
@@ -250,76 +278,84 @@ class Window(QMainWindow):
         base.setSpacing(8)
         self.setCentralWidget(area)
         top = QHBoxLayout()
-        top.addWidget(label('REPO DESK    /    GitHub على حاسوبك', 'eyebrow'))
+        top.addWidget(label(t('main.eyebrow'), 'eyebrow'))
         top.addStretch()
-        top.addWidget(button('المساعدة', self.help))
-        self.account_btn = button('حساب GitHub', self.account)
+        self.lang_combo = QComboBox()
+        self.lang_combo.addItem('English', 'en')
+        self.lang_combo.addItem('العربية', 'ar')
+        self.lang_combo.setCurrentIndex(max(0, self.lang_combo.findData(language())))
+        self.lang_combo.setAccessibleName(t('main.language'))
+        self.lang_combo.setToolTip(t('main.language_tip'))
+        self.lang_combo.currentIndexChanged.connect(self.language_changed)
+        top.addWidget(self.lang_combo)
+        top.addWidget(button(t('main.help'), self.help))
+        self.account_btn = button(t('main.github_account'), self.account)
         top.addWidget(self.account_btn)
         base.addLayout(top)
-        base.addWidget(label('دفتر المشاريع', 'headline'))
-        base.addWidget(label('شوف حالة مشاريعك وحدّث اللي تختاره. الرفع ما يبدأ إلا بعد المعاينة والتأكيد.', 'muted', True))
+        base.addWidget(label(t('main.headline'), 'headline'))
+        base.addWidget(label(t('main.subtitle'), 'muted', True))
         picker = QHBoxLayout()
-        self.pick = button('اختار مجلد', self.choose, True)
+        self.pick = button(t('main.choose_folder'), self.choose, True)
         picker.addWidget(self.pick)
-        self.root_text = label(safe(str(self.root)) if self.root else 'بعدك ما اخترت مجلد المشاريع', 'muted')
+        self.root_text = label(safe(str(self.root)) if self.root else t('main.no_folder_yet'), 'muted')
         self.root_text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         picker.addWidget(self.root_text, 1)
         self.mode = QComboBox()
-        for text, value in [('تلقائي', 'auto'), ('المجلد نفسه', 'single'), ('المجلدات اللي بداخله', 'children')]:
+        for text, value in [(t('main.mode_auto'), 'auto'), (t('main.mode_single'), 'single'), (t('main.mode_children'), 'children')]:
             self.mode.addItem(text, value)
         self.mode.setCurrentIndex(max(0, self.mode.findData(self.store.state.get('scan_mode'))))
-        self.mode.setToolTip('إذا البرنامج ما ميّز نوع المجلد، اختار «المجلد نفسه» أو «المجلدات اللي بداخله».')
+        self.mode.setToolTip(t('main.mode_tip'))
         self.mode.currentIndexChanged.connect(self.mode_changed)
         picker.addWidget(self.mode)
-        self.scan_btn = button('أعد الفحص', self.scan, tip='افحص المجلدات المباشرة وجيب آخر حالة من GitHub.')
+        self.scan_btn = button(t('main.rescan'), self.scan, tip=t('main.rescan_tip'))
         picker.addWidget(self.scan_btn)
         base.addLayout(picker)
         cards = QHBoxLayout()
         self.metrics = []
-        for title in ('المشاريع', 'متّصلة بـ GitHub', 'بيها تحديثات', 'تعارضات'):
+        for title in (t('main.metric_projects'), t('main.metric_connected'), t('main.metric_updates'), t('main.metric_conflicts')):
             panel = QFrame()
             panel.setObjectName('card')
             v = QVBoxLayout(panel)
             v.setContentsMargins(16, 3, 16, 5)
             v.setSpacing(1)
             value = label('0', 'metricNumber')
-            value.setAlignment(RIGHT)
+            value.setAlignment(start_align())
             self.metrics.append(value)
             v.addWidget(value)
             v.addWidget(label(title, 'muted'))
             cards.addWidget(panel)
         base.addLayout(cards)
         controls = QHBoxLayout()
-        controls.addWidget(label('المشاريع المحلية', 'title'))
+        controls.addWidget(label(t('main.local_projects'), 'title'))
         controls.addStretch()
-        self.github_btn = button('مشاريعي على GitHub', self.browse_remote)
+        self.github_btn = button(t('main.my_github_projects'), self.browse_remote)
         controls.addWidget(self.github_btn)
-        self.log_btn = button('سجل العمليات', self.activity)
+        self.log_btn = button(t('main.activity_log'), self.activity)
         controls.addWidget(self.log_btn)
         base.addLayout(controls)
         filters = QHBoxLayout()
         self.name_filter = field(maxlen=160)
-        self.name_filter.setPlaceholderText('ابحث باسم المشروع…')
-        self.name_filter.setAccessibleName('ابحث باسم المشروع')
+        self.name_filter.setPlaceholderText(t('main.search_placeholder'))
+        self.name_filter.setAccessibleName(t('main.search_name'))
         filters.addWidget(self.name_filter, 1)
         self.kind_filter = QComboBox()
-        self.kind_filter.addItem('كل أنواع الربط', '')
+        self.kind_filter.addItem(t('main.all_link_types'), '')
         for key in ('github', 'git', 'plain', 'bad'):
-            self.kind_filter.addItem(KIND[key], key)
-        self.kind_filter.setAccessibleName('نوع الربط')
+            self.kind_filter.addItem(kind_label(key), key)
+        self.kind_filter.setAccessibleName(t('main.link_type'))
         filters.addWidget(self.kind_filter)
         self.status_filter = QComboBox()
-        for caption, key in [('كل الحالات', ''), ('متأخر', 'behind'), ('شغل مو مرفوع', 'ahead'),
-                             ('تعارض', 'conflict'), ('محدّث', 'current'), ('يحتاج مراجعة', 'review')]:
+        for caption, key in [(t('main.all_statuses'), ''), (t('status.behind'), 'behind'), (t('status.unpublished'), 'ahead'),
+                             (t('status.conflict'), 'conflict'), (t('status.up_to_date'), 'current'), (t('status.needs_review'), 'review')]:
             self.status_filter.addItem(caption, key)
-        self.status_filter.setAccessibleName('حالة المشروع')
+        self.status_filter.setAccessibleName(t('main.project_status'))
         filters.addWidget(self.status_filter)
-        self.filtered_count = label('0 من 0', 'muted')
+        self.filtered_count = label(t('main.count_of', visible=0, total=0), 'muted')
         filters.addWidget(self.filtered_count)
-        filters.addWidget(button('امسح الفلاتر', self.reset_filters))
+        filters.addWidget(button(t('main.clear_filters'), self.reset_filters))
         base.addLayout(filters)
         self.table = QTableWidget(0, 8)
-        self.table.setHorizontalHeaderLabels(['اختيار', 'المشروع', 'الربط', 'الفرع الحالي', 'الحالة', 'للرفع', 'للسحب', 'ملفات محلية'])
+        self.table.setHorizontalHeaderLabels([t('main.column_select'), t('main.column_project'), t('main.column_link'), t('main.column_branch'), t('main.column_status'), t('main.column_to_publish'), t('main.column_to_pull'), t('main.column_local_files')])
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -335,7 +371,7 @@ class Window(QMainWindow):
         self.table.itemChanged.connect(self.checked_changed)
         head.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
         self.table.setSortingEnabled(True)
-        head.setToolTip('اضغط على اسم العمود حتى ترتّب الجدول.')
+        head.setToolTip(t('common.sort_hint'))
         for signal in (self.name_filter.textChanged, self.kind_filter.currentIndexChanged,
                        self.status_filter.currentIndexChanged):
             signal.connect(self.apply_filters)
@@ -344,17 +380,17 @@ class Window(QMainWindow):
         base.addWidget(self.table, 1)
         # A single row for common actions; rarer actions in Details.
         foot = QHBoxLayout()
-        self.update_btn = button('حدّث المختارة', self.update_selected, True)
-        self.detail_btn = button('التفاصيل', self.show_details)
-        self.open_btn = button('افتح المجلد', self.open_folder)
+        self.update_btn = button(t('main.update_selected'), self.update_selected, True)
+        self.detail_btn = button(t('main.details'), self.show_details)
+        self.open_btn = button(t('main.open_folder'), self.open_folder)
         self.code_btn = button('VS Code', self.open_editor)
-        self.run_btn = button('شغّل المشروع', self.run_project, tip='يشغّل Start.bat بعد ما تأكد المسار.')
-        self.action_btn = button('الرفع', self.publish_current)
+        self.run_btn = button(t('main.run_project'), self.run_project, tip=t('main.run_project_tip'))
+        self.action_btn = button(t('main.publish'), self.publish_current)
         for b in (self.update_btn, self.detail_btn, self.action_btn, self.open_btn, self.code_btn, self.run_btn):
             foot.addWidget(b)
         foot.addStretch()
         base.addLayout(foot)
-        self.status_line = label('اختار مجلد المشاريع حتى يبدأ الفحص.', 'muted')
+        self.status_line = label(t('main.choose_to_start'), 'muted')
         self.status_line.setWordWrap(True)
         base.addWidget(self.status_line)
         self.scan_panel = QWidget()
@@ -364,10 +400,46 @@ class Window(QMainWindow):
         self.scan_meter.setLayoutDirection(LTR)
         self.scan_meter.setFormat('\u202A%v / %m\u202C')
         scan_bar.addWidget(self.scan_meter, 1)
-        self.cancel_btn = button('أوقف الفحص', self.cancel_scan)
+        self.cancel_btn = button(t('main.stop_scan'), self.cancel_scan)
         scan_bar.addWidget(self.cancel_btn)
         base.addWidget(self.scan_panel)
         self.scan_panel.hide()
+        self.refresh_actions()
+
+    # يبدّل لغة الواجهة فوراً ويعيد بناء الشاشة الرئيسية مع حفظ المشاريع والفلاتر والاختيار.
+    def language_changed(self):
+        code = self.lang_combo.currentData()
+        if code == language() or self.is_busy:
+            return
+        items, selected = self.items, set(self.selected_paths)
+        name = self.name_filter.text()
+        kind, wanted = self.kind_filter.currentData(), self.status_filter.currentData()
+        current = self.select_row()
+        set_language(code)
+        self.store.state['language'] = code
+        self.store.save()
+        app = QApplication.instance()
+        if app is not None:
+            app.setLayoutDirection(RTL if is_rtl() else LTR)
+        self.setLayoutDirection(RTL if is_rtl() else LTR)
+        self.setWindowTitle(t('app.title'))
+        old = self.centralWidget()
+        self.build()
+        if old is not None:
+            old.deleteLater()
+        self.selected_paths = selected
+        self.name_filter.setText(name)
+        self.kind_filter.setCurrentIndex(max(0, self.kind_filter.findData(kind)))
+        self.status_filter.setCurrentIndex(max(0, self.status_filter.findData(wanted)))
+        if items:
+            self.render(items)
+            if current is not None:
+                for row in range(self.table.rowCount()):
+                    if self.project_at(row).path == current.path:
+                        self.table.setCurrentCell(row, 1)
+                        break
+        elif self.root:
+            self.status_line.setText(t('main.ready_rescan'))
         self.refresh_actions()
 
     def closeEvent(self, event):
@@ -375,13 +447,13 @@ class Window(QMainWindow):
             self.cancel_scan()
             event.ignore()
         elif self.is_busy:
-            msg(self, 'عملية قيد التنفيذ', 'انتظر العملية الحالية تخلص قبل لا تسكّر البرنامج.')
+            msg(self, t('main.operation_running'), t('main.wait_operation_finish'))
             event.ignore()
         else:
             event.accept()
 
     def choose(self):
-        path = QFileDialog.getExistingDirectory(self, 'اختار مشروع واحد أو مجلد المشاريع', str(self.root or Path.home()))
+        path = QFileDialog.getExistingDirectory(self, t('main.choose_project_or_folder'), str(self.root or Path.home()))
         if not path:
             return
         self.root = Path(path).absolute()
@@ -431,7 +503,7 @@ class Window(QMainWindow):
                     'behind': p.behind > 0 and not p.remote_state,
                     'ahead': p.ahead > 0 and not p.remote_state,
                     'conflict': bool(p.conflicts),
-                    'current': status(p) == 'محدّث',
+                    'current': status_key(p) == 'up_to_date',
                     'review': bool(p.issue) or p.kind == 'bad',
                 }.get(wanted, False)))
 
@@ -446,7 +518,7 @@ class Window(QMainWindow):
                 if first == -1:
                     first = row
                 visible += 1
-        self.filtered_count.setText(f'{visible} من {self.table.rowCount()}')
+        self.filtered_count.setText(t('main.count_of', visible=visible, total=self.table.rowCount()))
         if first >= 0 and self.select_row() is None:
             self.table.setCurrentCell(first, 1)
         self.refresh_actions()
@@ -455,11 +527,12 @@ class Window(QMainWindow):
         p = self.select_row()
         active = not self.is_busy
         self.mode.setEnabled(active)
+        self.lang_combo.setEnabled(active)
         checked = self.checked()
         hidden = sum(not self.matches_filter(item) for item in checked)
         self.update_btn.setEnabled(active and bool(checked))
-        self.update_btn.setText(f'حدّث المختارة ({len(checked)})' if checked else 'حدّث المختارة')
-        self.update_btn.setToolTip(f'المختارة: {len(checked)}، مخفية بالفلاتر: {hidden}. راجع الأسماء قبل التحديث.' if checked else 'حدّث المشاريع اللي أشّرت عليها.')
+        self.update_btn.setText(t('main.update_selected_count', count=len(checked)) if checked else t('main.update_selected'))
+        self.update_btn.setToolTip(t('main.update_selected_tip', count=len(checked), hidden=hidden) if checked else t('main.update_selected_tip_none'))
         self.pick.setEnabled(active)
         self.scan_btn.setEnabled(active and self.root is not None)
         self.github_btn.setEnabled(active and self.root is not None and self.full_scan)
@@ -470,7 +543,7 @@ class Window(QMainWindow):
         self.code_btn.setEnabled(active and p is not None)
         works = p and p.kind != 'bad' and not p.conflicts and (p.kind != 'github' or bool(p.branch))
         self.action_btn.setEnabled(active and bool(works))
-        self.action_btn.setText('ارفع مشروع جديد' if p and p.kind in {'git', 'plain'} else 'راجع الرفع')
+        self.action_btn.setText(t('main.publish_new_project') if p and p.kind in {'git', 'plain'} else t('main.review_publish'))
         self.run_btn.setEnabled(active and bool(p and self.launcher(p)))
 
     def work(self, title, fn, done, failure=None):
@@ -497,11 +570,11 @@ class Window(QMainWindow):
         failure = self._failure
         self.is_busy = False
         self.refresh_actions()
-        self.status_line.setText('العملية ما اكتملت.')
+        self.status_line.setText(t('main.operation_incomplete'))
         if failure:
             failure(reason)
         else:
-            msg(self, 'العملية ما اكتملت', reason)
+            msg(self, t('main.operation_incomplete'), reason)
 
     def job_progress(self, progress):
         if isinstance(progress, str):
@@ -511,10 +584,10 @@ class Window(QMainWindow):
         if project is not None:
             self.upsert_rows([project])
         if self.scan_cancel and not self.scan_cancel.is_set():
-            title = 'فحص الملفات المحلية' if phase == 'local' else 'التحقق من GitHub'
+            title = t('scan.local_phase') if phase == 'local' else t('scan.github_phase')
             self.scan_meter.setRange(0, max(1, total))
             self.scan_meter.setValue(done)
-            self.status_line.setText(f'{title}: {done} من {total}')
+            self.status_line.setText(t('scan.progress', title=title, done=done, total=total))
 
     def upsert_rows(self, projects, clear_checks=False):
         self.table.blockSignals(True)
@@ -542,18 +615,19 @@ class Window(QMainWindow):
         self.apply_filters()
         self.paint_counts()
 
-    def refresh_project(self, path, *, fetch=False, note='تحدّث سطر المشروع.'):
+    def refresh_project(self, path, *, fetch=False, note=None):
+        note = t('main.row_refreshed') if note is None else note
         def done(project):
             self.upsert_rows([project], clear_checks=True)
             self.status_line.setText(note + '  ' + safe(project.path.name))
-        self.work('جاري قراءة حالة المشروع…', lambda _: self.manager.inspect(path, fetch=fetch), done)
+        self.work(t('main.reading_project'), lambda _: self.manager.inspect(path, fetch=fetch), done)
 
     def cancel_scan(self):
         if self.scan_cancel is None or self.scan_cancel.is_set():
             return
         self.scan_cancel.set()
         self.cancel_btn.setEnabled(False)
-        self.status_line.setText('الفحص دا يوقف. ما راح يبدأ فحص جديد؛ ننتظر طلبات Git الشغّالة تخلص.')
+        self.status_line.setText(t('scan.stopping'))
 
     def scan(self):
         if self.is_busy:
@@ -561,7 +635,7 @@ class Window(QMainWindow):
         if self.root is None:
             return
         if not shutil.which('git'):
-            msg(self, 'Git غير مثبت', 'ثبّت Git for Windows، وسكّر البرنامج وافتحه من جديد.')
+            msg(self, t('main.git_not_installed'), t('main.install_git'))
             return
         root, mode, cancel = self.root, self.mode.currentData(), Event()
         self.scan_cancel = cancel
@@ -583,15 +657,15 @@ class Window(QMainWindow):
             self.full_scan = not cancel.is_set()
             self.render(items)
             if cancel.is_set():
-                self.status_line.setText(f'توقف الفحص. ظهرت {len(items)} نتيجة جزئية؛ أعد الفحص حتى تكملها.')
+                self.status_line.setText(t('scan.stopped_partial', count=len(items)))
 
         def failed(error):
             self.scan_cancel = None
             self.scan_panel.hide()
             self.refresh_actions()
-            msg(self, 'الفحص ما اكتمل', error)
+            msg(self, t('scan.incomplete'), error)
 
-        self.work('جاري قراءة المجلد…', lambda emit: self.manager.scan(
+        self.work(t('scan.reading_folder'), lambda emit: self.manager.scan(
             root, mode=mode, events=lambda *event: emit(event), cancel=cancel), finished, failed)
 
     def paint_row(self, i, p):
@@ -607,9 +681,9 @@ class Window(QMainWindow):
         self.table.setItem(i, 0, ck)
         st = status(p)
         if p.other:
-            st += ' • فرع ثاني'
+            st += ' • ' + t('status.other_branch')
         known = p.kind == 'github' and not p.remote_state and not p.conflicts and (not p.issue or bool(p.tip))
-        row = [p.path.name or str(p.path), KIND[p.kind], p.branch or '·', st,
+        row = [p.path.name or str(p.path), kind_label(p.kind), p.branch or '·', st,
                str(p.ahead) if known else '·', str(p.behind) if known else '·', str(len(p.local)) if p.kind != 'bad' else '·']
         for col, value in enumerate(row, 1):
             cell = SortItem(safe(value))
@@ -617,9 +691,9 @@ class Window(QMainWindow):
                 cell.setData(PATH_ROLE, str(p.path))
             if col in (5, 6, 7):
                 cell.setData(SORT_ROLE, int(value) if value != '·' else -1)
-            cell.setTextAlignment(RIGHT if col in (1, 4) else CENTER)
+            cell.setTextAlignment(start_align() if col in (1, 4) else CENTER)
             if col == 4:
-                cell.setForeground(QColor(TINT.get(status(p), '#88500B' if p.issue else '#435E77')))
+                cell.setForeground(QColor(TINT.get(status_key(p), '#88500B' if p.issue else '#435E77')))
                 cell.setToolTip(safe(p.issue or ', '.join(p.conflicts) or ', '.join(p.other) or st))
             self.table.setItem(i, col, cell)
 
@@ -655,92 +729,90 @@ class Window(QMainWindow):
         needs = sum(p.can_update for p in items)
         unknown = sum(bool(p.remote_state or p.kind == 'bad' or
                            (p.kind == 'github' and p.issue and not p.tip)) for p in items)
-        summary = f'الفحص خلص. {counts[2]} بيها جديد على GitHub؛ {needs} تگدر تحدّثها من هنا.'
-        self.status_line.setText(summary + (f'  {unknown} بدون نتيجة مؤكدة.' if unknown else ''))
+        summary = t('scan.summary', fresh=counts[2], needs=needs)
+        self.status_line.setText(summary + (t('scan.unknown_suffix', unknown=unknown) if unknown else ''))
         self.refresh_actions()
 
     def update_selected(self):
         selected = self.checked()
         hidden = sum(not self.matches_filter(p) for p in selected)
-        suffix = f' (منها {hidden} مخفية بالفلاتر)' if hidden else ''
-        if not selected or not msg(self, 'تحديث المشاريع', f'تحدّث هاي المشاريع{suffix}؟\n\n' + '\n'.join(p.path.name for p in selected), True):
+        suffix = t('update.hidden_suffix', hidden=hidden) if hidden else ''
+        if not selected or not msg(self, t('update.title'), t('update.confirm', suffix=suffix, names='\n'.join(p.path.name for p in selected)), True):
             return
         def update(progress):
             reports, updated = [], []
             for p in selected:
-                progress('جاري التحديث: ' + safe(p.path.name))
+                progress(t('update.progress', name=safe(p.path.name)))
                 try:
                     self.manager.update(p.path, self.manager.update_key(p))
                 except (Problem, OSError) as e:
                     reports.append(p.path.name + ': ' + safe(str(e)))
                     updated.append(self.manager.inspect(p.path, fetch=True))
                 else:
-                    reports.append(p.path.name + ': تم التحديث')
+                    reports.append(t('update.done_report', name=p.path.name))
                     updated.append(self.manager.inspect(p.path))
             return reports, updated
 
         def done(result):
             reports, updated = result
             self.upsert_rows(updated, clear_checks=True)
-            self.status_line.setText(f'قرينا حالة {len(updated)} من المشاريع اللي اخترتها فقط.')
-            msg(self, 'نتيجة التحديث', '\n\n'.join(reports))
+            self.status_line.setText(t('update.reread_count', count=len(updated)))
+            msg(self, t('update.result_title'), '\n\n'.join(reports))
 
-        self.work('جاري التحديث…', update, done)
+        self.work(t('update.working'), update, done)
 
     def show_details(self):
         p = self.select_row()
         if not p or self.is_busy:
             return
-        self.work('جاري فتح التفاصيل…', lambda _: self.manager.news(p), lambda result: self.details(p, *result))
+        self.work(t('details.opening'), lambda _: self.manager.news(p), lambda result: self.details(p, *result))
 
     def details(self, p, commits, files, run_dialog=True):
-        subtitle = '' if p.kind == 'bad' else f'{KIND[p.kind]}   |   {p.slug or "محلي"}   |   فرع: {p.branch or "·"}'
+        subtitle = '' if p.kind == 'bad' else t('details.subtitle', kind=kind_label(p.kind), slug=p.slug or t('common.local'), branch=p.branch or '·')
         d, col = dialog(self, safe(p.path.name), subtitle)
-        summary = status(p) if p.remote_state or p.kind != 'github' else f'{status(p)}     •     {p.behind} للسحب     •     {p.ahead} للرفع'
+        summary = status(p) if p.remote_state or p.kind != 'github' else t('details.summary', status=status(p), behind=p.behind, ahead=p.ahead)
         col.addWidget(label(summary, 'eyebrow'))
         if p.kind == 'git' and p.branch and not p.head:
-            col.addWidget(label('Git متهيّئ، بس ماكو أول commit. ارفع كمشروع جديد حتى تعاين أول commit، أو سوّيه بـ Git إذا تريد.', 'muted', True))
+            col.addWidget(label(t('details.no_first_commit'), 'muted', True))
         if p.other:
-            col.addWidget(label('فروع ثانية بيها commits أحدث حسب تاريخها: ' + safe(', '.join(p.other[:12])), 'warning', True))
+            col.addWidget(label(t('details.other_branches', branches=safe(', '.join(p.other[:12]))), 'warning', True))
         if p.kind == 'bad':
             col.addWidget(textbox([p.issue]), 1)
             actions = QHBoxLayout()
             if p.ownership_blocked:
                 def trust():
-                    if msg(d, 'ثقة Git لهذا المجلد فقط',
-                           f'مالك هذا المجلد يختلف عن حساب Windows الحالي. وافق فقط إذا تعرف المجلد وتثق بملفات وإعدادات Git مالتَه. '
-                           f'راح نضيف هذا المسار وحده إلى إعداد safe.directory لحسابك:\n\n{p.path}', True):
+                    if msg(d, t('details.trust_title'), t('details.trust_confirm', path=p.path), True):
                         d.accept()
-                        self.work('جاري إضافة ثقة Git للمجلد…', lambda _: self.manager.trust_directory(p.path),
+                        self.work(t('details.trusting'), lambda _: self.manager.trust_directory(p.path),
                                   lambda _: self.refresh_project(p.path, fetch=True))
-                actions.addWidget(button('ثق بهذا المجلد فقط', trust, True))
+                actions.addWidget(button(t('details.trust_button'), trust, True))
             actions.addStretch()
-            actions.addWidget(button('إغلاق', d.reject))
+            actions.addWidget(button(t('common.close'), d.reject))
             col.addLayout(actions)
             if run_dialog:
                 d.exec()
             return d
         tabs = QTabWidget()
         if p.issue:
-            tabs.addTab(textbox([p.issue]), 'سبب المشكلة والحل')
+            tabs.addTab(textbox([p.issue]), t('details.issue_tab'))
         pending = bool(p.remote_state)
-        tabs.addTab(commit_table(commits, 'ما تأكدت حالة GitHub بعد.' if pending else 'ماكو commits جديدة على هذا الفرع.'), f'شنو الجديد ({len(commits)})' if not pending else 'شنو الجديد')
-        tabs.addTab(list_table(['مسار الملف'], [(x,) for x in files], 'ما تأكدت حالة GitHub بعد.' if pending else 'ماكو ملفات جاية من GitHub.'), f'ملفات التحديث ({len(files)})' if not pending else 'ملفات التحديث')
-        tabs.addTab(list_table(['مسار الملف'], [(x,) for x in p.local], 'ماكو تعديلات محلية ظاهرة.'), f'الشغل المحلي ({len(p.local)})')
-        tabs.addTab(list_table(['مسار الملف'], [(x,) for x in p.conflicts], 'ماكو تعارض معروف حسب فحص Git.'), f'التعارضات ({len(p.conflicts)})')
+        tabs.addTab(commit_table(commits, t('details.github_unconfirmed') if pending else t('details.no_new_commits')), t('details.whats_new_count', count=len(commits)) if not pending else t('details.whats_new'))
+        tabs.addTab(list_table([t('common.file_path')], [(x,) for x in files], t('details.github_unconfirmed') if pending else t('details.no_incoming_files')), t('details.update_files_count', count=len(files)) if not pending else t('details.update_files'))
+        tabs.addTab(list_table([t('common.file_path')], [(x,) for x in p.local], t('details.no_local_edits')), t('details.local_work', count=len(p.local)))
+        tabs.addTab(list_table([t('common.file_path')], [(x,) for x in p.conflicts], t('details.no_known_conflict')), t('details.conflicts', count=len(p.conflicts)))
         col.addWidget(tabs, 1)
         actions = QHBoxLayout()
         def undo():
-            if msg(d, 'رجوع عن آخر تحديث', 'هذا يرجّع آخر تحديث محلياً فقط. ما يغيّر GitHub. تكمل؟', True):
+            if msg(d, t('undo.title'), t('undo.confirm'), True):
                 d.accept()
-                self.work('جاري الرجوع…', lambda _: self.manager.undo(p.path),
-                          lambda _: (msg(self, 'تم الرجوع', 'رجّعت آخر تحديث محلياً.'), self.refresh_project(p.path)),
-                          lambda error: (msg(self, 'الرجوع ما اكتمل', error), self.refresh_project(p.path)))
-        b = button('رجّع آخر تحديث', undo)
+                self.work(t('undo.working'), lambda _: self.manager.undo(p.path),
+                          lambda _: (msg(self, t('undo.done_title'), t('undo.done_text')), self.refresh_project(p.path)),
+                          lambda error: (msg(self, t('undo.failed_title'), error), self.refresh_project(p.path)))
+        b = button(t('undo.button'), undo)
         b.setEnabled(self.manager.undo_allowed(p))
         actions.addWidget(b)
         actions.addStretch()
-        actions.addWidget(button('إغلاق', d.reject))
+        actions.addWidget(button(t('common.close'), d.reject))
         col.addLayout(actions)
         if run_dialog:
             d.exec()
@@ -749,12 +821,12 @@ class Window(QMainWindow):
     def open_folder(self):
         p = self.select_row()
         if p and not QDesktopServices.openUrl(QUrl.fromLocalFile(str(p.path))):
-            msg(self, 'فتح المجلد', 'ما گدرت أفتح المجلد.')
+            msg(self, t('main.open_folder'), t('main.open_folder_failed'))
 
     def open_editor(self):
         p = self.select_row()
         if p and not QDesktopServices.openUrl(QUrl('vscode://file' + QUrl.fromLocalFile(str(p.path)).path(QUrl.ComponentFormattingOption.FullyEncoded))):
-            msg(self, 'VS Code', 'ما گدرت أفتحه. تأكد VS Code مثبت أو افتح المجلد منه.')
+            msg(self, 'VS Code', t('main.vscode_failed'))
 
     @staticmethod
     def launcher(p):
@@ -767,66 +839,66 @@ class Window(QMainWindow):
         if not f:
             return
         if os.name != 'nt':
-            msg(self, 'تشغيل المشروع', 'تشغيل Start.bat مخصص لويندوز.')
+            msg(self, t('run.title'), t('run.windows_only'))
             return
-        if msg(self, 'تشغيل مشروع', f'شغّل هذا الملف على حاسوبك؟\n{f}\nشغّله فقط إذا تعرف شيسوي.', True) and self.launcher(p):
+        if msg(self, t('run.confirm_title'), t('run.confirm', path=f), True) and self.launcher(p):
             try:
                 cmd = Path(os.environ.get('SystemRoot', r'C:\Windows')) / 'System32' / 'cmd.exe'
                 subprocess.Popen([str(cmd), '/d', '/c', r'.\Start.bat'], cwd=p.path,
                                  creationflags=subprocess.CREATE_NEW_CONSOLE)
             except OSError as e:
-                msg(self, 'ما اشتغل المشروع', e)
+                msg(self, t('run.failed_title'), e)
 
     def help(self):
-        readme = Path(__file__).resolve().parent.parent / 'README_AR.txt'
+        readme = help_guide_path()
         if readme.is_file():
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(readme)))
         else:
-            msg(self, 'المساعدة', 'اختار مجلد المشاريع. علّم على المشاريع المتأخرة واضغط «حدّث المختارة».')
+            msg(self, t('main.help'), t('help.fallback'))
 
     def activity(self):
         entries = self.store.activity()
-        d, col = dialog(self, 'سجل العمليات', 'آخر 350 محاولة تحديث أو رفع أو رجوع. السجل يبقى على هذا الحاسوب.')
+        d, col = dialog(self, t('main.activity_log'), t('activity.subtitle'))
         col.addWidget(textbox([f'{x["time"]}    |    {x["action"]}    |    {x["project"]}    |    {x["result"]}'
-                               for x in entries] or ['السجل بعده فارغ.']), 1)
-        col.addWidget(button('إغلاق', d.reject))
+                               for x in entries] or [t('activity.empty')]), 1)
+        col.addWidget(button(t('common.close'), d.reject))
         d.exec()
 
     def account(self):
-        d, col = dialog(self, 'حساب GitHub', 'الحساب الفعّال على github.com حسب تسجيل دخول GitHub CLI.', (690, 460))
+        d, col = dialog(self, t('main.github_account'), t('account.subtitle'), (690, 460))
         panel = QFrame()
         panel.setObjectName('card')
         info = QVBoxLayout(panel)
         info.setContentsMargins(16, 10, 16, 12)
-        heading = label('جاري جلب تفاصيل الحساب…', 'eyebrow')
+        heading = label(t('account.fetching'), 'eyebrow')
         detail = label('', 'muted', True)
         detail.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         info.addWidget(heading)
         info.addWidget(detail)
         col.addWidget(panel)
-        use = QCheckBox('خلي البرنامج يستخدم حساب GitHub CLI للروابط HTTPS همين')
+        use = QCheckBox(t('account.use_gh'))
         use.setChecked(bool(self.store.state.get('use_gh')))
         col.addWidget(use)
-        col.addWidget(label('إذا تحتاج تبدّل الحساب أو تسجّل، افتح تسجيل الدخول الرسمي. استخدم رمز الجهاز على موقع GitHub فقط.', 'muted', True))
+        col.addWidget(label(t('account.switch_hint'), 'muted', True))
         col.addStretch()
         buttons = QHBoxLayout()
         def signin():
             if self.login_process and self.login_process.poll() is None:
-                msg(d, 'تسجيل الدخول', 'نافذة تسجيل الدخول مفتوحة. كمّل الخطوات هناك.')
+                msg(d, t('account.signin_title'), t('account.signin_open'))
                 return
             if os.name != 'nt':
-                msg(d, 'تسجيل الدخول', 'بهذا النظام شغّل gh auth login من الطرفية.')
+                msg(d, t('account.signin_title'), t('account.signin_terminal'))
                 return
             try:
                 self.login_process = self.hub.signin()
-                heading.setText('نافذة تسجيل الدخول مفتوحة')
-                detail.setText('كمّل الخطوات هناك وبعدها اضغط «حدّث التفاصيل».')
+                heading.setText(t('account.signin_window_open'))
+                detail.setText(t('account.finish_then_refresh'))
             except (OSError, Problem) as e:
-                msg(d, 'تعذّر تسجيل الدخول', e)
+                msg(d, t('account.signin_failed'), e)
         def check():
             if self.is_busy or not d.isVisible():
                 return
-            heading.setText('جاري جلب تفاصيل الحساب…')
+            heading.setText(t('account.fetching'))
             detail.clear()
             refresh.setEnabled(False)
             sign.setEnabled(False)
@@ -836,25 +908,25 @@ class Window(QMainWindow):
                 sign.setEnabled(True)
                 self.status_line.setText(old_status)
                 if error:
-                    heading.setText('ما تأكد الحساب')
+                    heading.setText(t('account.not_confirmed'))
                     detail.setText(safe(error))
                     return
-                heading.setText('الحساب المسجّل')
-                lines = [f'اسم المستخدم: {profile.login}', f'الاسم: {profile.name or "ما محدّد"}']
+                heading.setText(t('account.signed_in'))
+                lines = [t('account.username', login=profile.login), t('account.name', name=profile.name or t('account.name_unset'))]
                 if profile.company:
-                    lines.append(f'الجهة: {profile.company}')
+                    lines.append(t('account.company', company=profile.company))
                 if profile.location:
-                    lines.append(f'الموقع: {profile.location}')
+                    lines.append(t('account.location', location=profile.location))
                 lines.append(profile.url)
                 detail.setText(safe('\n'.join(lines)))
-            self.work('جاري التأكد من الحساب…', lambda _: self.hub.profile(), done,
+            self.work(t('account.checking'), lambda _: self.hub.profile(), done,
                       lambda error: done(error=error))
-        sign = button('افتح تسجيل الدخول', signin)
-        refresh = button('حدّث التفاصيل', check, True)
+        sign = button(t('account.open_signin'), signin)
+        refresh = button(t('account.refresh_details'), check, True)
         buttons.addWidget(refresh)
         buttons.addWidget(sign)
         buttons.addStretch()
-        buttons.addWidget(button('إغلاق', d.accept))
+        buttons.addWidget(button(t('common.close'), d.accept))
         col.addLayout(buttons)
         QTimer.singleShot(0, d, check)
         d.exec()
@@ -866,7 +938,7 @@ class Window(QMainWindow):
             return
         def lookup(_):
             return self.hub.user(), self.hub.repos(), self.local_slugs()
-        self.work('جاري جلب قائمة مستودعات الحساب…', lookup, lambda found: self.remote_list(*found))
+        self.work(t('remote.fetching'), lookup, lambda found: self.remote_list(*found))
 
     def local_slugs(self):
         local = {p.slug.casefold() for p in self.items if p.slug}
@@ -888,49 +960,49 @@ class Window(QMainWindow):
 
     def remote_list(self, user, projects, local):
         missing = [x for x in projects if x['full_name'].casefold() not in local]
-        d, col = dialog(self, 'مشاريعك على GitHub', f'الحساب: {safe(user)}   |   هاي المستودعات مو مربوطة بأي مشروع داخل المجلد المختار.')
-        t = QTableWidget(len(missing), 4)
-        t.setHorizontalHeaderLabels(['المستودع', 'الخصوصية', 'الفرع الافتراضي', 'الوصف'])
-        t.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        t.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        t.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        t.verticalHeader().setVisible(False)
-        t.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        t.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
-        t.setAlternatingRowColors(True)
+        d, col = dialog(self, t('remote.title'), t('remote.subtitle', user=safe(user)))
+        table = QTableWidget(len(missing), 4)
+        table.setHorizontalHeaderLabels([t('remote.column_repo'), t('remote.column_privacy'), t('remote.column_default_branch'), t('remote.column_description')])
+        table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        table.verticalHeader().setVisible(False)
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+        table.setAlternatingRowColors(True)
         for i, row in enumerate(missing):
-            values = [row['full_name'], 'خاص' if row['private'] else 'عام', row.get('default_branch') or '·', row.get('description') or '·']
+            values = [row['full_name'], t('common.private') if row['private'] else t('common.public'), row.get('default_branch') or '·', row.get('description') or '·']
             for j, v in enumerate(values):
-                t.setItem(i, j, QTableWidgetItem(safe(v)))
-        col.addWidget(t, 1)
+                table.setItem(i, j, QTableWidgetItem(safe(v)))
+        col.addWidget(table, 1)
         if not missing:
-            col.addWidget(label('ماكو مستودعات مفقودة ضمن الحساب والمجلد الحاليين.', 'muted'))
+            col.addWidget(label(t('remote.none_missing'), 'muted'))
         bar = QHBoxLayout()
         def clone():
-            i = t.currentRow()
+            i = table.currentRow()
             if i < 0:
                 return
             slug = missing[i]['full_name']
-            folder, yes = QInputDialog.getText(d, 'تنزيل المشروع', 'اسم المجلد الجديد:', text=slug.split('/')[-1])
+            folder, yes = QInputDialog.getText(d, t('clone.title'), t('clone.folder_name'), text=slug.split('/')[-1])
             root = self.root
             if root and (self.mode.currentData() == 'single' or any(p.path == root for p in self.items)):
                 root = root.parent
-            if yes and root and msg(d, 'تنزيل المشروع', f'نزّل {slug} داخل:\n{root / folder}', True):
+            if yes and root and msg(d, t('clone.title'), t('clone.confirm', slug=slug, path=root / folder), True):
                 d.accept()
                 def cloned(path):
-                    msg(self, 'التنزيل تم', str(path))
+                    msg(self, t('clone.done_title'), str(path))
                     if root == self.root:
                         self.refresh_project(path, fetch=True)
                     else:
-                        self.status_line.setText('التنزيل تم إلى: ' + safe(str(path)))
-                self.work('جاري تنزيل المشروع…', lambda _: clone_repo(root, slug, folder), cloned)
-        btn = button('نزّل المختار', clone, True)
+                        self.status_line.setText(t('clone.done_to', path=safe(str(path))))
+                self.work(t('clone.working'), lambda _: clone_repo(root, slug, folder), cloned)
+        btn = button(t('clone.button'), clone, True)
         btn.setEnabled(bool(missing))
         if missing:
-            t.selectRow(0)
+            table.selectRow(0)
         bar.addWidget(btn)
         bar.addStretch()
-        bar.addWidget(button('إغلاق', d.reject))
+        bar.addWidget(button(t('common.close'), d.reject))
         col.addLayout(bar)
         d.exec()
 
@@ -939,22 +1011,22 @@ class Window(QMainWindow):
         if not p:
             return
         if p.kind in {'git', 'plain'}:
-            self.work('جاري قراءة حساب GitHub…', lambda _: self.hub.user(),
+            self.work(t('publish.reading_account'), lambda _: self.hub.user(),
                       lambda user: self.new_repo(p, user),
-                      lambda error: msg(self, 'حساب GitHub مطلوب', 'من زر «حساب GitHub» افتح تسجيل الدخول أولاً.\n\n' + error))
+                      lambda error: msg(self, t('publish.account_required'), t('publish.signin_first', error=error)))
             return
-        self.work('جاري التحقق من آخر نسخة على GitHub…', lambda _: self.manager.inspect(p.path, fetch=True),
+        self.work(t('publish.checking_latest'), lambda _: self.manager.inspect(p.path, fetch=True),
                   self.sync_before_push)
 
     def sync_before_push(self, p):
         self.upsert_rows([p])
-        if p.conflicts or (p.issue and p.issue != 'الفرع الحالي ما إله مقابل على GitHub.'):
-            msg(self, 'ما بلشنا الرفع', p.issue or 'التحديث يتعارض ويّا هاي الملفات:\n' + '\n'.join(p.conflicts))
+        if p.conflicts or (p.issue and p.issue_code != 'no_remote_branch'):
+            msg(self, t('publish.not_started'), p.issue or t('publish.conflict_files', files='\n'.join(p.conflicts)))
             return
         if p.behind:
-            if not msg(self, 'حدّث قبل الرفع', f'فرع {p.branch} بيه {p.behind} commit جديدة على GitHub. '
-                       'نسحبها هسه محلياً، وبعدها تشوف معاينة الرفع. ما ينرفع شي بهذه الخطوة.', True):
-                self.status_line.setText('الرفع ملغي.')
+            if not msg(self, t('publish.update_before_title'),
+                       t('publish.update_before_confirm', branch=p.branch, behind=p.behind), True):
+                self.status_line.setText(t('publish.cancelled'))
                 return
             def sync(_):
                 self.manager.update(p.path, self.manager.update_key(p))
@@ -962,74 +1034,74 @@ class Window(QMainWindow):
             def synced(fresh):
                 self.upsert_rows([fresh], clear_checks=True)
                 self.existing_message(fresh)
-            self.work('جاري التحديث قبل الرفع…', sync, synced,
-                      lambda error: (msg(self, 'ما بلشنا الرفع', error), self.refresh_project(p.path, fetch=True)))
+            self.work(t('publish.updating_before'), sync, synced,
+                      lambda error: (msg(self, t('publish.not_started'), error), self.refresh_project(p.path, fetch=True)))
             return
         self.existing_message(p)
 
     def existing_message(self, p):
-        d, col = dialog(self, 'جهّز الرفع', f'الوجهة: {safe(p.slug)}   |   الفرع الحالي: {safe(p.branch)}', (760, 500))
-        col.addWidget(label('البرنامج يراجع الـ commits غير المرفوعة والتعديلات المحلية الظاهرة. راجع القائمة قبل التأكيد.', 'muted', True))
+        d, col = dialog(self, t('publish.prepare_title'), t('publish.destination_branch', slug=safe(p.slug), branch=safe(p.branch)), (760, 500))
+        col.addWidget(label(t('publish.prepare_note'), 'muted', True))
         if not p.tip:
-            col.addWidget(label('هذا الفرع ما موجود على GitHub. إذا تأكد الرفع، ينشئ فرع بنفس اسم فرعك الحالي.', 'warning', True))
-        col.addWidget(textbox(p.local or ['ماكو ملفات محلية جديدة. ممكن أكو commits تنتظر الرفع.']), 1)
+            col.addWidget(label(t('publish.branch_not_on_github'), 'warning', True))
+        col.addWidget(textbox(p.local or [t('publish.no_new_local_files')]), 1)
         form = QFormLayout()
         note = field(maxlen=160)
-        note.setPlaceholderText('مثلاً: ترتيب شاشة الإعدادات')
-        form.addRow('وصف التعديلات الجديدة', note)
+        note.setPlaceholderText(t('publish.message_placeholder'))
+        form.addRow(t('publish.message_label'), note)
         col.addLayout(form)
         row = QHBoxLayout()
-        row.addWidget(button('افحص واعرض المعاينة', d.accept, True))
-        row.addWidget(button('إلغاء', d.reject))
+        row.addWidget(button(t('publish.scan_preview'), d.accept, True))
+        row.addWidget(button(t('common.cancel'), d.reject))
         col.addLayout(row)
         if d.exec() == QDialog.DialogCode.Accepted:
             self.prepare_publish(p, note.text().strip())
         else:
-            self.status_line.setText('الرفع ملغي.')
+            self.status_line.setText(t('publish.cancelled'))
 
     def new_repo(self, p, user, run_dialog=True):
-        d, col = dialog(self, 'أنشئ مستودع جديد', 'أنت تحدد اسم المستودع ومن يگدر يشوفه. ما ننشئ شي قبل المعاينة والتأكيد.', (790, 615))
+        d, col = dialog(self, t('newrepo.title'), t('newrepo.subtitle'), (790, 615))
         form = QFormLayout()
         form.setVerticalSpacing(5)
-        org = QCheckBox('أنشئه ضمن منظمة بدل حسابي الشخصي')
+        org = QCheckBox(t('newrepo.in_organization'))
         owner = field(user, ltr=True, maxlen=100)
         owner.setEnabled(False)
         org.toggled.connect(owner.setEnabled)
         name = field(re.sub(r'[^A-Za-z0-9_.-]', '-', p.path.name).strip(' .-'), ltr=True, maxlen=100)
         privacy = QComboBox()
-        privacy.addItem('خاص (Private)', True)
-        privacy.addItem('عام (Public)', False)
+        privacy.addItem(t('newrepo.private_option'), True)
+        privacy.addItem(t('newrepo.public_option'), False)
         desc = field(maxlen=350)
         site = field(ltr=True, maxlen=250)
         site.setPlaceholderText('https://')
         branch = field(p.branch or 'main', ltr=True, maxlen=100)
         branch.setEnabled(p.kind == 'plain')
-        desc.setPlaceholderText('وصف مختصر يظهر على GitHub')
-        note = field('أول رفع للمشروع' if p.kind == 'plain' or p.local else '', maxlen=160)
-        note.setPlaceholderText('سطر واحد، إذا أكو تعديلات بعد ما محفوظة')
+        desc.setPlaceholderText(t('newrepo.description_placeholder'))
+        note = field(t('newrepo.first_commit_message') if p.kind == 'plain' or p.local else '', maxlen=160)
+        note.setPlaceholderText(t('newrepo.message_placeholder'))
         issues, wiki = QCheckBox('Issues'), QCheckBox('Wiki')
         issues.setChecked(True)
         flags = QHBoxLayout()
         flags.addWidget(issues)
         flags.addWidget(wiki)
         flags.addStretch()
-        for caption, widget in [('وين يننشأ', org), ('المالك', owner), ('اسم المستودع', name),
-                                ('الخصوصية', privacy), ('الوصف (اختياري)', desc), ('موقع المشروع (اختياري)', site),
-                                ('الفرع المحلي', branch), ('خصائص GitHub', flags), ('وصف الـ commit', note)]:
+        for caption, widget in [(t('newrepo.where'), org), (t('newrepo.owner'), owner), (t('newrepo.repo_name'), name),
+                                (t('newrepo.privacy'), privacy), (t('newrepo.description_optional'), desc), (t('newrepo.homepage_optional'), site),
+                                (t('newrepo.local_branch'), branch), (t('newrepo.github_features'), flags), (t('newrepo.commit_message'), note)]:
             form.addRow(caption, widget)
         col.addLayout(form)
-        warning = label('خاص: الأشخاص اللي عندهم صلاحية يگدرون يشوفونه.', 'warning', True)
+        warning = label(t('newrepo.private_warning'), 'warning', True)
         privacy.currentIndexChanged.connect(lambda i: warning.setText(
-            'عام: أي شخص يگدر يشوف وينسخ ملفات وتاريخ الفرع المرفوع.' if i else 'خاص: الأشخاص اللي عندهم صلاحية يگدرون يشوفونه.'))
+            t('newrepo.public_warning') if i else t('newrepo.private_warning')))
         col.addWidget(warning)
-        add_ignore = QCheckBox('أنشئ ملف .gitignore مقترح للكاش قبل المعاينة')
+        add_ignore = QCheckBox(t('newrepo.add_ignore'))
         if not os.path.lexists(p.path / '.gitignore'):
             ignore_row = QHBoxLayout()
             ignore_row.addWidget(add_ignore)
-            ignore_row.addWidget(button('شوف المقترح', lambda: msg(d, 'محتوى ملف .gitignore المقترح', IGNORE_PROPOSAL)))
+            ignore_row.addWidget(button(t('newrepo.show_proposal'), lambda: msg(d, t('newrepo.ignore_proposal_title'), IGNORE_PROPOSAL)))
             col.addLayout(ignore_row)
         if p.kind == 'plain':
-            col.addWidget(label('الخطوة الجاية تهيّئ Git محلياً حتى يصير الفحص؛ ما تنشئ مستودع على GitHub.', 'muted', True))
+            col.addWidget(label(t('newrepo.init_next'), 'muted', True))
         col.addStretch()
         row = QHBoxLayout()
         def advance():
@@ -1038,15 +1110,15 @@ class Window(QMainWindow):
             try:
                 options.validate()
             except (ValueError, Problem) as e:
-                msg(d, 'راجع تفاصيل المستودع', e)
+                msg(d, t('newrepo.review_details'), e)
                 return
             d.accept()
             self.prepare_publish(p, note.text().strip(), options, branch.text().strip(), add_ignore=add_ignore.isChecked())
-        row.addWidget(button('افحص واعرض المعاينة', advance, True))
-        row.addWidget(button('إلغاء', d.reject))
+        row.addWidget(button(t('publish.scan_preview'), advance, True))
+        row.addWidget(button(t('common.cancel'), d.reject))
         col.addLayout(row)
         if run_dialog and d.exec() != QDialog.DialogCode.Accepted:
-            self.status_line.setText('إنشاء المستودع ملغي.')
+            self.status_line.setText(t('newrepo.cancelled'))
         return d
 
     def prepare_publish(self, p, message, options=None, branch='', add_ignore=False, approved=frozenset(), retry=False):
@@ -1057,18 +1129,17 @@ class Window(QMainWindow):
                 self.publisher.write_ignore_proposal(p.path)
             return self.publisher.prepare(p.path, message, options, approved=approved)
         def failed(error):
-            msg(self, 'الرفع ما بدأ', error)
+            msg(self, t('publish.failed_to_start'), error)
             self.refresh_project(p.path, fetch=options is None)
         def ready(result):
             if isinstance(result, FalsePositiveReview):
                 self.false_positive_dialog(p, message, options, branch, result)
             else:
                 self.review_publish(result)
-        self.work('جاري فحص تاريخ الرفع والملفات على حاسوبك…', prepare, ready, failed)
+        self.work(t('publish.scanning_history'), prepare, ready, failed)
 
     def false_positive_dialog(self, p, message, options, branch, review):
-        d, col = dialog(self, 'راجع نتائج فحص الأسرار',
-                        'الرفع متوقف. وافق بس إذا تعرف أن القيمة مثال مو بيانات دخول. كل موافقة لهذا الإصدار من الملف فقط؛ المفاتيح والرموز المعروفة وقواعد البيانات تبقى ممنوعة.', (805, 630))
+        d, col = dialog(self, t('falsepos.title'), t('falsepos.subtitle'), (805, 630))
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         checks = QWidget()
@@ -1077,55 +1148,57 @@ class Window(QMainWindow):
         for finding in review.findings:
             stack.addWidget(label(safe(f'{finding.path}  |  {finding.oid[:12]}'), 'eyebrow', True))
             for line, fragment in finding.locations:
-                stack.addWidget(label(safe(f'السطر {line}: {fragment}'), 'muted', True))
-            box = QCheckBox('تأكدت أن هاي القيمة مثال وما بيها سر')
+                stack.addWidget(label(safe(t('falsepos.line', line=line, fragment=fragment)), 'muted', True))
+            box = QCheckBox(t('falsepos.confirm_example'))
             stack.addWidget(box)
             boxes.append(box)
         stack.addStretch()
         scroll.setWidget(checks)
         col.addWidget(scroll, 1)
         bar = QHBoxLayout()
-        go = button('أعد الفحص بهاي الاستثناءات', d.accept, True)
+        go = button(t('falsepos.rescan'), d.accept, True)
         go.setEnabled(False)
         for b in boxes:
             b.toggled.connect(lambda _: go.setEnabled(all(box.isChecked() for box in boxes)))
         bar.addWidget(go)
-        bar.addWidget(button('إلغاء', d.reject))
+        bar.addWidget(button(t('common.cancel'), d.reject))
         col.addLayout(bar)
         if d.exec() == QDialog.DialogCode.Accepted and go.isEnabled():
             approved = review.approved.union(finding.key for finding in review.findings)
             self.prepare_publish(p, message, options, branch, approved=approved, retry=True)
         else:
-            self.status_line.setText('الرفع ملغي. ما انرفع شي.')
+            self.status_line.setText(t('publish.cancelled_nothing'))
 
     def review_publish(self, plan, run_dialog=True):
-        d, col = dialog(self, 'معاينة الرفع', f'الوجهة: {safe(plan.slug)}   |   الفرع: {safe(plan.branch)}')
+        d, col = dialog(self, t('review.title'), t('review.destination_branch', slug=safe(plan.slug), branch=safe(plan.branch)))
         options = plan.options
         if options:
-            privacy = 'خاص' if options.private else 'عام، أي شخص يگدر يشوفه'
-            col.addWidget(label(f'إنشاء مستودع {privacy} بحساب {safe(options.account)}', 'warning', True))
-            parts = [f'الوصف: {options.description or "بلا وصف"}', f'الموقع: {options.homepage or "بلا رابط"}',
-                     'Issues: ' + ('مفعّل' if options.issues else 'مطفي'), 'Wiki: ' + ('مفعّل' if options.wiki else 'مطفي')]
+            privacy = t('common.private') if options.private else t('review.public_anyone')
+            col.addWidget(label(t('review.create_repo', privacy=privacy, account=safe(options.account)), 'warning', True))
+            parts = [t('review.description', description=options.description or t('review.no_description')),
+                     t('review.homepage', homepage=options.homepage or t('review.no_homepage')),
+                     'Issues: ' + (t('common.on') if options.issues else t('common.off')),
+                     'Wiki: ' + (t('common.on') if options.wiki else t('common.off'))]
             col.addWidget(label(safe('    |    '.join(parts)), 'muted', True))
-        col.addWidget(label('الفحص المحلي ما لگى أسرار معروفة. هذا مو ضمان. راجع الملفات قبل الرفع.', 'muted', True))
+        col.addWidget(label(t('review.scan_note'), 'muted', True))
         if plan.warnings:
-            col.addWidget(label('أكو ملفات كبيرة أو محتواها الداخلي ما انفحص بالكامل. راجع تبويب التنبيهات.', 'warning', True))
+            col.addWidget(label(t('review.warnings_note'), 'warning', True))
         tabs = QTabWidget()
-        tabs.addTab(list_table(['مسار الملف'], [(x,) for x in plan.files]), f'الملفات ({len(plan.files)})')
-        tabs.addTab(commit_table(plan.history, 'ماكو commits جديدة.'), 'الـ commits')
+        tabs.addTab(list_table([t('common.file_path')], [(x,) for x in plan.files]), t('review.files', count=len(plan.files)))
+        tabs.addTab(commit_table(plan.history, t('review.no_new_commits')), t('review.commits_tab'))
         if plan.warnings:
-            tabs.addTab(list_table(['الملف', 'سبب التنبيه'], plan.warnings), f'التنبيهات ({len(plan.warnings)})')
+            tabs.addTab(list_table([t('review.warning_file'), t('review.warning_reason')], plan.warnings), t('review.warnings', count=len(plan.warnings)))
             tabs.setCurrentIndex(2)
         col.addWidget(tabs, 1)
-        agree = QCheckBox('راجعت الوجهة والملفات وأوافق على الرفع إلى GitHub')
+        agree = QCheckBox(t('review.agree'))
         if options and not options.private:
-            agree.setText('أوافق على نشر الملفات وتاريخ الفرع بمستودع عام')
+            agree.setText(t('review.agree_public'))
         col.addWidget(agree)
-        accept_warnings = QCheckBox('راجعت التنبيهات وأوافق على رفع هالملفات')
+        accept_warnings = QCheckBox(t('review.agree_warnings'))
         if plan.warnings:
             col.addWidget(accept_warnings)
         bar = QHBoxLayout()
-        go = button('أنشئ وارفع' if options else 'ارفع إلى GitHub', d.accept, True)
+        go = button(t('review.create_and_publish') if options else t('review.publish_to_github'), d.accept, True)
         go.setEnabled(False)
         def verify_checks():
             go.setEnabled(agree.isChecked() and (not plan.warnings or accept_warnings.isChecked()))
@@ -1133,25 +1206,25 @@ class Window(QMainWindow):
         accept_warnings.toggled.connect(verify_checks)
         bar.addWidget(go)
         bar.addStretch()
-        bar.addWidget(button('إلغاء', d.reject))
+        bar.addWidget(button(t('common.cancel'), d.reject))
         col.addLayout(bar)
         if not run_dialog:
             return d
         if d.exec() == QDialog.DialogCode.Accepted and go.isEnabled():
             def failed(error):
-                msg(self, 'الرفع ما تأكّد', error)
+                msg(self, t('publish.unconfirmed'), error)
                 self.refresh_project(plan.path, fetch=True)
-            self.work('جاري إعادة التحقق ثم الرفع…', lambda _: self.publisher.apply(plan),
-                      lambda url: (msg(self, 'تم الرفع', url), self.refresh_project(plan.path, fetch=True)), failed)
+            self.work(t('publish.rechecking'), lambda _: self.publisher.apply(plan),
+                      lambda url: (msg(self, t('publish.done_title'), url), self.refresh_project(plan.path, fetch=True)), failed)
         else:
-            self.status_line.setText('الرفع ملغي. ما انرفع شي.')
+            self.status_line.setText(t('publish.cancelled_nothing'))
         return d
 
 
 def make_app():
-    app = QApplication(sys.argv)
+    app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName('RepoDesk')
-    app.setLayoutDirection(RTL)
+    app.setLayoutDirection(RTL if is_rtl() else LTR)
     font_file = Path(__file__).with_name('fonts') / 'Cairo.ttf'
     if font_file.is_file():
         QFontDatabase.addApplicationFont(str(font_file))
@@ -1167,12 +1240,13 @@ def make_app():
 
 def main():
     from PySide6.QtCore import QLockFile
-    app = make_app()
     store = Store()
+    set_language(store.state.get('language'))
+    app = make_app()
     lock = QLockFile(str(store.path / 'app.lock'))
     lock.setStaleLockTime(0)
     if not lock.tryLock(0):
-        msg(None, 'دفتر المشاريع', 'البرنامج مفتوح بنافذة ثانية. استخدمها أو سكّرها أولاً.')
+        msg(None, t('main.headline'), t('app.already_open'))
         return 1
     win = Window(store)
     win.show()

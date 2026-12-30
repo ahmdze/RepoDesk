@@ -15,6 +15,8 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 
+from .i18n import set_language, t
+
 class Problem(RuntimeError):
     pass
 
@@ -30,19 +32,19 @@ def project_error(error, network=False):
     detail = safe(str(error))
     lower = detail.lower()
     if isinstance(error, CommandTimeout):
-        title = 'انتهى وقت اتصال GitHub' if network else 'Git تأخر بالفحص'
-        fix = 'جرّب مرة ثانية بعد ما تتأكد من الاتصال.' if network else 'سكّر عمليات Git الثانية وجرّب تفحص هذا المشروع وحده.'
+        title = t('core.err_timeout_github') if network else t('core.err_git_slow')
+        fix = t('core.fix_check_connection') if network else t('core.fix_close_git')
     elif 'dubious ownership' in lower or 'safe.directory' in lower:
-        title, fix = 'Git ما يثق بمالك المجلد', 'تأكد أن المجلد إلك أو تعرف مصدره. راجع مالك المجلد من خصائص Windows، أو اتبع إرشاد Git لهذا المسار فقط إذا تثق بيه. البرنامج ما غيّر إعداد Git.'
+        title, fix = t('core.err_ownership'), t('core.fix_ownership')
     elif isinstance(error, PermissionError) or any(x in lower for x in ('permission denied', 'access is denied', 'winerror 5')):
-        title, fix = 'الوصول للمجلد مرفوض', 'راجع صلاحية قراءة المجلد وملفات ‎.git‎ من خصائص Windows.'
+        title, fix = t('core.err_access_denied'), t('core.fix_access_denied')
     elif any(x in lower for x in ('not a git repository', 'invalid gitfile', 'not a git work tree', 'gitdir', 'must be run in a work tree')):
-        title, fix = 'ربط Git المحلي غير صالح', 'تأكد اخترت جذر المشروع وأن ‎.git‎ موجود ويشير للمكان الصحيح. لا تمسحه؛ احتفظ بنسخة من ملفاتك قبل الإصلاح.'
+        title, fix = t('core.err_bad_git_link'), t('core.fix_bad_git_link')
     elif network:
-        title, fix = 'تعذّر فحص GitHub', 'تأكد من الاتصال وصلاحية الوصول للمستودع وأعد الفحص.'
+        title, fix = t('core.err_github_check'), t('core.fix_github_check')
     else:
-        title, fix = 'تعذّر فحص المشروع', 'راجع تفاصيل Git أدناه. جرّب تفحص المجلد وحده بعد ما تصلح السبب.'
-    return title, safe(f'{title}. {fix}' + (f'\n\nتفاصيل Git:\n{detail}' if detail else ''))
+        title, fix = t('core.err_project_scan'), t('core.fix_project_scan')
+    return title, safe(f'{title}. {fix}' + ('\n\n' + t('core.git_details', detail=detail) if detail else ''))
 
 # Keep Git errors useful without leaking credentials embedded in Git output.
 def safe(text: str) -> str:
@@ -57,9 +59,9 @@ def execute(argv, cwd=None, *, env=None, accepted=(0,), timeout=90, data=None):
         p = subprocess.run(argv, cwd=cwd, env=env, input=data, stdout=subprocess.PIPE,
                            stderr=subprocess.PIPE, timeout=timeout, creationflags=flags)
     except FileNotFoundError as e:
-        raise CommandError(f'ما لگيت {argv[0]}. ثبّته وافتح البرنامج مرة ثانية.') from e
+        raise CommandError(t('core.not_found', name=argv[0])) from e
     except subprocess.TimeoutExpired as e:
-        raise CommandTimeout('انتهى وقت الانتظار. افحص الحالة قبل ما تعيد العملية.') from e
+        raise CommandTimeout(t('core.timed_out')) from e
     except OSError as e:
         raise CommandError(safe(str(e))) from e
     if p.returncode not in accepted:
@@ -156,6 +158,7 @@ class Project:
     common_dir: str = ''
     issue_title: str = ''
     ownership_blocked: bool = False
+    issue_code: str = ''
     remote_state: str = ''
 
     @property
@@ -251,7 +254,7 @@ def commit_rows(g, *revisions):
         return []
     fields = raw.removesuffix(b'\0').decode('utf-8', 'replace').split('\0')
     if len(fields) % 4:
-        raise Problem('Git ما رجّع تفاصيل الـ commits كاملة.')
+        raise Problem(t('core.commit_details_incomplete'))
     result = []
     for commit, author, timestamp, subject in zip(*[iter(fields)] * 4):
         try:
@@ -265,6 +268,7 @@ def commit_rows(g, *revisions):
 class Manager:
     def __init__(self, store, parse_url=github_slug):
         self.store = store
+        set_language(store.state.get('language'))
         self.parse_url = parse_url
 
     def git(self, path):
@@ -277,7 +281,7 @@ class Manager:
     def inspect_local(self, path):
         p = Project(path)
         if is_link(path) or not path.is_dir():
-            p.kind, p.issue = 'bad', 'المجلد مفقود أو رابط لمجلد ثاني.'
+            p.kind, p.issue = 'bad', t('core.folder_missing_link')
             return p
         if not os.path.lexists(path / '.git'):
             return p
@@ -285,7 +289,7 @@ class Manager:
             g = self.git(path)
             top, common = g.text('rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir').splitlines()
             if Path(top).resolve() != path.resolve():
-                raise Problem('هذا مو جذر المشروع.')
+                raise Problem(t('core.not_project_root'))
             p.common_dir = os.path.normcase(str(Path(common).resolve()))
             p.kind = 'git'
             p.branch, p.head = g.branch(), g.oid()
@@ -304,12 +308,12 @@ class Manager:
                 p.kind = 'github'
                 p.remote, p.slug = min(remotes, key=lambda x: (x[0] != preferred, x[0] != 'origin', x[0]))
             if ongoing(g) or p.conflicts:
-                p.issue = 'عملية Git سابقة بعدها مفتوحة. كمّلها من Git قبل ما تستخدم التحديث أو الرفع.'
+                p.issue = t('core.git_operation_open')
                 return p
             if p.kind != 'github':
                 return p
             if not p.branch:
-                p.issue = 'ماكو فرع محلي فعّال.'
+                p.issue = t('core.no_active_branch')
                 return p
             scope = f'refs/repodesk/remotes/{p.remote}/'
             tracking = g.text('config', '--get', f'branch.{p.branch}.merge', accepted=(0, 1)) if preferred == p.remote else ''
@@ -345,10 +349,10 @@ class Manager:
             p.tip = g.oid(p.target)
             compared = p.tip or p.head
             if not compared:
-                p.issue = 'الفرع الحالي ما إله مقابل على GitHub.'
+                p.issue, p.issue_code = t('core.no_remote_branch'), 'no_remote_branch'
                 return p
             if not p.head:
-                p.issue = 'ماكو أول commit محلي والفرع موجود على GitHub. نزّل نسخة مستقلة بدل الدمج.'
+                p.issue = t('core.no_first_commit')
                 return p
             reference_time = int(g.text('show', '-s', '--format=%ct', compared))
             for line in g.text('for-each-ref', '--sort=-committerdate', '--format=%(committerdate:unix) %(refname)', scope).splitlines():
@@ -357,7 +361,7 @@ class Manager:
                     if g.call('merge-base', '--is-ancestor', ref, compared, accepted=(0, 1)).returncode == 1:
                         p.other.append(ref.removeprefix(scope))
             if not p.tip:
-                p.issue = 'الفرع الحالي ما إله مقابل على GitHub.'
+                p.issue, p.issue_code = t('core.no_remote_branch'), 'no_remote_branch'
                 p.ahead = int(g.text('rev-list', '--count', p.head))
                 return p
             p.ahead, p.behind = map(int, g.text('rev-list', '--left-right', '--count', f'{p.head}...{p.tip}').split())
@@ -365,11 +369,11 @@ class Manager:
                 target_tree = p.tip
                 if p.ahead:
                     if not g.text('merge-base', p.head, p.tip, accepted=(0, 1)):
-                        p.issue = 'التاريخ المحلي مختلف كلياً عن الفرع البعيد.'
+                        p.issue = t('core.unrelated_history')
                         return p
                     result = g.call('merge-tree', '--write-tree', '--name-only', '-z', p.head, p.tip, accepted=(0, 1, 128, 129))
                     if result.returncode in (128, 129):
-                        p.issue = 'نسخة Git قديمة لفحص الدمج. حدّث Git إلى 2.38 أو أحدث.'
+                        p.issue = t('core.git_too_old')
                         return p
                     parts = result.stdout.split(b'\0')
                     if result.returncode == 1:
@@ -378,12 +382,12 @@ class Manager:
                                 break
                             p.conflicts.append(el.decode('utf-8', 'replace'))
                         if not p.conflicts:
-                            p.issue = 'Git توقّع تعارض بالدمج.'
+                            p.issue = t('core.merge_conflict_predicted')
                     else:
                         target_tree = p.merge_tree = parts[0].decode('ascii')
                 p.conflicts.extend(protection(g, p.head, target_tree))
                 if p.ahead and not p.conflicts and self.tracked_local(g):
-                    p.issue = 'عندك تعديلات محلية على ملفات Git. احفظها بـ commit قبل الدمج.'
+                    p.issue = t('core.local_edits_before_merge')
         except (Problem, OSError, ValueError) as e:
             p.issue_title, p.issue = project_error(e)
             p.remote_state = 'unverified'
@@ -401,10 +405,10 @@ class Manager:
     def trust_directory(self, path):
         path = Path(path)
         if not path.is_absolute() or is_link(path) or not path.is_dir() or path.resolve() != path:
-            raise Problem('المسار تغيّر أو هو رابط. اختار المسار الحقيقي وافحصه مرة ثانية.')
+            raise Problem(t('core.path_changed_link'))
         exact = path.as_posix()
         if any(c in exact for c in '*\r\n') or not self.inspect_local(path).ownership_blocked:
-            raise Problem('Git ما عاد يرجّع نفس خطأ الملكية. ما غيّرت أي إعداد.')
+            raise Problem(t('core.ownership_error_gone'))
         git = Git(Path.home())
         values = git.paths('config', '--global', '--null', '--get-all', 'safe.directory', accepted=(0, 1))
         if exact not in values:
@@ -422,9 +426,9 @@ class Manager:
         try:
             p, g = self.inspect(path, fetch=True), self.git(path)
             if expected and (p.head, p.tip, p.branch, p.remote, p.slug) != expected:
-                raise Problem('الفرع أو التحديث تغيّر من آخر فحص. افحص من جديد قبل التحديث.')
+                raise Problem(t('core.changed_since_scan'))
             if not p.can_update:
-                raise Problem(p.issue or ('ملفات متعارضة: ' + ', '.join(p.conflicts) if p.conflicts else 'ماكو تحديث متاح.'))
+                raise Problem(p.issue or (t('core.conflicting_files', files=', '.join(p.conflicts)) if p.conflicts else t('core.no_update_available')))
             # Reject a case/path collision before checkout. Git also refuses ignored overwrites natively.
             args = ('--no-ff', '--no-edit', '-s', 'ort') if p.ahead else ('--ff-only',)
             try:
@@ -436,15 +440,15 @@ class Manager:
                     try:
                         g.call('merge', '--abort')
                     except Problem as abort:
-                        raise Problem('الدمج وقف وما انلغى. راجع المشروع بـ Git قبل أي خطوة ثانية.') from abort
+                        raise Problem(t('core.merge_abort_failed')) from abort
                 raise e
             after = g.oid()
             undo = self.store.state.setdefault('undo', {})
             undo[str(path.resolve())] = {'before': p.head, 'after': after, 'branch': p.branch}
             self.store.save()
-            self.store.log('تحديث', path, 'تم')
+            self.store.log(t('log.update'), path, t('log.done'))
         except (Problem, OSError) as e:
-            self.store.log('تحديث', path, 'ما اكتمل')
+            self.store.log(t('log.update'), path, t('log.incomplete'))
             raise e
         return after
 
@@ -461,18 +465,18 @@ class Manager:
             p = self.inspect(path)
             g = Git(path)
             if not self.undo_allowed(p) or ongoing(g):
-                raise Problem('ما أگدر أرجّع: الفرع تغيّر أو عندك تعديلات محلية أو ماكو تحديث محفوظ.')
+                raise Problem(t('core.cannot_undo'))
             key = str(path.resolve())
             r = self.store.state['undo'][key]
             affected = protection(g, r['after'], r['before'])
             if affected:
-                raise Problem('الرجوع يتعارض ويّا ملفات محلية: ' + ', '.join(affected))
+                raise Problem(t('core.undo_conflicts', files=', '.join(affected)))
             if g.oid() != r['after'] or g.branch() != r['branch']:
-                raise Problem('الفرع تغيّر. ما رجّعت التحديث.')
+                raise Problem(t('core.branch_changed_no_undo'))
             g.call('reset', '--keep', r['before'])
             del self.store.state['undo'][key]
             self.store.save()
-            self.store.log('رجوع', path, 'تم محلياً')
+            self.store.log(t('log.undo'), path, t('log.done_locally'))
         except (Problem, OSError):
-            self.store.log('رجوع', path, 'ما اكتمل')
+            self.store.log(t('log.undo'), path, t('log.incomplete'))
             raise

@@ -127,7 +127,7 @@ class RepoDeskV12(unittest.TestCase):
             project = self.manager.inspect_local(folder)
         self.assertTrue(project.ownership_blocked)
         self.assertEqual(project.kind, 'bad')
-        self.assertIn('ما يثق', project.issue_title)
+        self.assertIn('does not trust', project.issue_title)
         with patch.object(self.manager, 'inspect_local', return_value=project), patch.object(Git, 'paths', return_value=[]), patch.object(Git, 'call') as call:
             self.manager.trust_directory(folder)
         call.assert_called_once_with('config', '--global', '--add', 'safe.directory', folder.as_posix())
@@ -149,7 +149,7 @@ class RepoDeskV12(unittest.TestCase):
             self.assertNotIn('do-not-use', str(profile))
             self.assertEqual(execute.call_args.kwargs['timeout'], 15)
             self.assertEqual(execute.call_args.args[0][-1], 'user')
-        for error, expected in [(CommandTimeout('timeout'), '15 ثانية'), (CommandError('HTTP 401'), 'تسجيل الدخول'), (CommandError('HTTP 403'), 'رفض')]:
+        for error, expected in [(CommandTimeout('timeout'), '15 seconds'), (CommandError('HTTP 401'), 'Sign-in was not confirmed'), (CommandError('HTTP 403'), 'refused')]:
             with patch.object(hub, 'api', side_effect=error), self.assertRaisesRegex(Problem, expected):
                 hub.profile()
         with patch.object(hub, 'api', return_value='[]'), self.assertRaises(Problem):

@@ -4,6 +4,7 @@ from pathlib import Path
 from threading import Event, Lock
 
 from .core import SCAN_CANCEL, Problem, Project, is_link, project_error
+from .i18n import t
 
 PROJECT_FILES = {'start.bat', 'package.json', 'pyproject.toml', 'requirements.txt',
                  'setup.py', 'pubspec.yaml', 'cargo.toml', 'go.mod', 'pom.xml',
@@ -14,7 +15,7 @@ PROJECT_SUFFIXES = {'.sln', '.slnx', '.csproj', '.vbproj', '.fsproj', '.xcodepro
 
 def folders(root: Path, mode: str):
     if is_link(root) or not root.is_dir():
-        raise Problem('المجلد مفقود أو رابط لمجلد ثاني. اختار المسار الحقيقي.')
+        raise Problem(t('scan.folder_missing_link'))
     if mode == 'single':
         return [root]
     entries = list(root.iterdir())

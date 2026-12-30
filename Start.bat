@@ -29,6 +29,6 @@ exit /b 0
 popd
 :failed
 echo.
-echo Could not start RepoDesk. Check the messages above and README_AR.txt.
+echo Could not start RepoDesk. Check the messages above and the guide (README_EN.txt / README_AR.txt).
 pause
 exit /b 1

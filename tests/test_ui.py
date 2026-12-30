@@ -40,10 +40,10 @@ class UITests(unittest.TestCase):
         public = NewRepo('test', 'test', False, 'demo', private=False)
         plan = SimpleNamespace(slug='test/demo', branch='main', options=public, files=['README.md'], history=['Initial commit'], warnings=())
         d = self.win.review_publish(plan, run_dialog=False)
-        proceed = next(b for b in d.findChildren(QPushButton) if b.text() == 'أنشئ وارفع')
+        proceed = next(b for b in d.findChildren(QPushButton) if b.text() == 'Create and publish')
         checkbox = d.findChild(QCheckBox)
         self.assertFalse(proceed.isEnabled())
-        self.assertIn('عام', checkbox.text())
+        self.assertIn('public', checkbox.text())
         checkbox.setChecked(True)
         self.assertTrue(proceed.isEnabled())
         checkbox.setChecked(False)
@@ -53,7 +53,7 @@ class UITests(unittest.TestCase):
         plan = SimpleNamespace(slug='test/demo', branch='main', options=None, files=['archive.zip'],
                                history=['Initial commit'], warnings=(('archive.zip', 'Opaque'),))
         d = self.win.review_publish(plan, run_dialog=False)
-        go = next(b for b in d.findChildren(QPushButton) if b.text() == 'ارفع إلى GitHub')
+        go = next(b for b in d.findChildren(QPushButton) if b.text() == 'Publish to GitHub')
         destination, warnings = d.findChildren(QCheckBox)
         destination.setChecked(True)
         self.assertFalse(go.isEnabled())
@@ -122,7 +122,7 @@ class UITests(unittest.TestCase):
         d = self.win.details(bad, [], [], run_dialog=False)
         self.assertIsNone(d.findChild(QTabWidget))
         self.assertEqual(d.findChild(QPlainTextEdit).toPlainText(), bad.issue)
-        self.assertTrue(any('ثق بهذا المجلد' in b.text() for b in d.findChildren(QPushButton)))
+        self.assertTrue(any('Trust this folder' in b.text() for b in d.findChildren(QPushButton)))
 
     def test_gui_streams_rows_and_cancel_button_stops_remaining(self):
         import time
@@ -154,7 +154,7 @@ class UITests(unittest.TestCase):
         self.assertFalse(self.win.is_busy)
         self.assertEqual(len(samples), 1)
         self.assertTrue(samples[0][0] < 54 and samples[0][1:] == (54, True))
-        self.assertIn('توقف الفحص', self.win.status_line.text())
+        self.assertIn('Scan stopped', self.win.status_line.text())
 
     def test_sort_search_filters_preserve_exact_checked_project(self):
         root = Path(self.temp.name)
@@ -170,7 +170,7 @@ class UITests(unittest.TestCase):
         self.win.table.sortItems(6, Qt.SortOrder.DescendingOrder)
         self.assertEqual([self.win.project_at(i).path.name for i in range(2)], ['Alpha', 'Zeta'])
         self.win.name_filter.setText('Alp')
-        self.assertEqual(self.win.filtered_count.text(), '1 من 4')
+        self.assertEqual(self.win.filtered_count.text(), '1 of 4')
         self.assertEqual(self.win.select_row(), two)
         self.assertEqual(self.win.checked(), [one])
         self.assertIn('1', self.win.update_btn.toolTip())
