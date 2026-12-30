@@ -1,5 +1,5 @@
 <!-- البانر بهوية ADMH ولقطة الواجهة الحقيقية يصلان هنا في بند التلميع 5. -->
-<!-- الشارات تصبح حية مع أول إصدار (بند التلميع 6). -->
+<!-- شارات الإصدار والتنزيلات تصبح حية مع أول إصدار (بند التلميع 6). -->
 
 <div dir="rtl" align="center">
 
@@ -10,7 +10,12 @@
 افحص مجلداً مليئاً بمشاريع Git، واطّلع على ما تغيّر، وحدّث بأمان، وانشر
 إلى GitHub — دون أي `force` أو `reset --hard` أو `clean`.
 
-[English](README.md) · [دليل التشغيل المفصّل](README_AR.txt)
+[![License: MIT](https://img.shields.io/github/license/ahmdze/RepoDesk)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](#بدء-سريع)
+[![Windows](https://img.shields.io/badge/Windows-desktop-0078D6?logo=windows&logoColor=white)](#بدء-سريع)
+[![English / العربية](https://img.shields.io/badge/English%20%2F%20%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9-JSON%20locales-0E7C66)](#أسئلة-شائعة)
+
+[English](README.md) · [دليل التشغيل المفصّل](README_AR.txt) · [الترخيص](LICENSE)
 
 [لماذا RepoDesk](#لماذا-repodesk) · [الميزات](#الميزات) ·
 [بدء سريع](#بدء-سريع) · [قواعد الأمان](#قواعد-الأمان) ·
@@ -36,6 +41,7 @@
 - [أسئلة شائعة](#أسئلة-شائعة)
 - [للمطورين](#للمطورين)
 - [حول البرنامج](#حول-البرنامج)
+- [الترخيص](#الترخيص)
 
 </details>
 
@@ -241,6 +247,8 @@ tests/              حزم اختبارات سير العمل والواجهة �
 RepoDesk من بناء **أحمد زياد** مع Muse، ضمن عائلة أدوات ADMH — وُلد من
 عشرات المشاريع في مجلد واحد، ومن الحاجة إلى مكتب واحد صادق يراقبها كلها.
 
-<!-- ملف ترخيص MIT يصل في بند التلميع 2؛ وحتى ذلك الحين كل الحقوق محفوظة. -->
+## الترخيص
+
+RepoDesk منشور بموجب [ترخيص MIT](LICENSE).
 
 </div>

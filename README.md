@@ -1,5 +1,5 @@
 <!-- Banner (ADMH identity) and a real screenshot land here in polish item 5. -->
-<!-- Badges go live with the first release (polish item 6). -->
+<!-- Release and download badges go live with the first release (polish item 6). -->
 
 <div align="center">
 
@@ -10,7 +10,12 @@
 Scan a folder full of Git projects, see what changed, update safely, and
 publish to GitHub — without a single `force`, `reset --hard`, or `clean`.
 
-[العربية](README.ar.md) · [Detailed Arabic guide](README_AR.txt)
+[![License: MIT](https://img.shields.io/github/license/ahmdze/RepoDesk)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](#quick-start)
+[![Windows](https://img.shields.io/badge/Windows-desktop-0078D6?logo=windows&logoColor=white)](#quick-start)
+[![English / العربية](https://img.shields.io/badge/English%20%2F%20%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9-JSON%20locales-0E7C66)](#faq)
+
+[العربية](README.ar.md) · [Detailed Arabic guide](README_AR.txt) · [License](LICENSE)
 
 [Why RepoDesk](#why-repodesk) · [Features](#features) ·
 [Quick start](#quick-start) · [Safety rules](#safety-rules) ·
@@ -34,6 +39,7 @@ publish to GitHub — without a single `force`, `reset --hard`, or `clean`.
 - [FAQ](#faq)
 - [For developers](#for-developers)
 - [About](#about)
+- [License](#license)
 
 </details>
 
@@ -239,4 +245,6 @@ RepoDesk is built by **Ahmed Zeyad** with Muse, as part of the ADMH family
 of tools — born from keeping dozens of projects in one folder and wanting
 one honest desk to watch over them.
 
-<!-- MIT license file lands in polish item 2; until then all rights reserved. -->
+## License
+
+RepoDesk is released under the [MIT License](LICENSE).
