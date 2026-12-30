@@ -3,7 +3,6 @@
 ![RepoDesk — مشاريع Git الخاصة بك، مكتب واحد آمن](docs/assets/banner.png)
 
 </div>
-<!-- شارات الإصدار والتنزيلات تصبح حية مع أول إصدار (بند التلميع 6). -->
 
 <div dir="rtl" align="center">
 
@@ -14,6 +13,8 @@
 افحص مجلداً مليئاً بمشاريع Git، واطّلع على ما تغيّر، وحدّث بأمان، وانشر
 إلى GitHub — دون أي `force` أو `reset --hard` أو `clean`.
 
+[![Release](https://img.shields.io/github/v/release/ahmdze/RepoDesk)](https://github.com/ahmdze/RepoDesk/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/ahmdze/RepoDesk/total)](https://github.com/ahmdze/RepoDesk/releases)
 [![License: MIT](https://img.shields.io/github/license/ahmdze/RepoDesk)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](#بدء-سريع)
 [![Windows](https://img.shields.io/badge/Windows-desktop-0078D6?logo=windows&logoColor=white)](#بدء-سريع)
@@ -80,6 +81,9 @@
 | **لغتان** | الإنجليزية هي الافتراضية، مع مبدّل لغة إلى العربية يغيّر الواجهة كاملة باتجاهها الصحيح. |
 
 ## بدء سريع
+
+**[نزّل أحدث إصدار](https://github.com/ahmdze/RepoDesk/releases/latest)**
+(`RepoDesk-1.3.0.zip`)، وفكّ ضغطه، وانقر نقراً مزدوجاً على `Start.bat`.
 
 المتطلبات:
 

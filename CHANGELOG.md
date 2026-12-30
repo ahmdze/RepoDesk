@@ -6,6 +6,8 @@ All notable changes to RepoDesk are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-30
+
 ### Added
 
 - English interface, now the default, with an instant English/Arabic switcher
@@ -31,4 +33,5 @@ All notable changes to RepoDesk are documented here. The format follows
   publish to GitHub with review and a secret scan — never force, reset or
   clean. Arabic RTL interface with a detailed Arabic guide.
 
-[Unreleased]: https://github.com/ahmdze/RepoDesk/compare/main...HEAD
+[Unreleased]: https://github.com/ahmdze/RepoDesk/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/ahmdze/RepoDesk/releases/tag/v1.3.0

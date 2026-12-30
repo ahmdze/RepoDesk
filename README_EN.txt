@@ -1,4 +1,4 @@
-Project Notebook (RepoDesk) 1.2 | Operating Guide
+Project Notebook (RepoDesk) 1.3.0 | Operating Guide
 
 First run on Windows
   1) Unzip RepoDesk into its own folder (preferably outside your projects folder).

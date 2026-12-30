@@ -3,7 +3,6 @@
 ![RepoDesk — your Git projects, one safe desk](docs/assets/banner.png)
 
 </div>
-<!-- Release and download badges go live with the first release (polish item 6). -->
 
 <div align="center">
 
@@ -14,6 +13,8 @@
 Scan a folder full of Git projects, see what changed, update safely, and
 publish to GitHub — without a single `force`, `reset --hard`, or `clean`.
 
+[![Release](https://img.shields.io/github/v/release/ahmdze/RepoDesk)](https://github.com/ahmdze/RepoDesk/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/ahmdze/RepoDesk/total)](https://github.com/ahmdze/RepoDesk/releases)
 [![License: MIT](https://img.shields.io/github/license/ahmdze/RepoDesk)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](#quick-start)
 [![Windows](https://img.shields.io/badge/Windows-desktop-0078D6?logo=windows&logoColor=white)](#quick-start)
@@ -79,6 +80,9 @@ is not provably clean, RepoDesk stops and tells you why instead of guessing.
 | **Two languages** | English by default, with a language switcher to Arabic that flips the whole interface to its proper direction. |
 
 ## Quick start
+
+**[Download the latest release](https://github.com/ahmdze/RepoDesk/releases/latest)**
+(`RepoDesk-1.3.0.zip`), unzip it, and double-click `Start.bat`.
 
 Requirements:
 
